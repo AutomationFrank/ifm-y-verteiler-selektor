@@ -3,7 +3,9 @@
 Kleine Web-App (eine HTML-Datei, kein Server nötig), um passende ifm Y-Verteiler und Y-Verbindungskabel zu finden – 171 Artikel.
 
 ## Start
-Repo herunterladen (Code → Download ZIP), entpacken, `ifm_Y-Verteiler_Selektor.html` per Doppelklick in Edge/Chrome öffnen.
+**Online:** https://automationfrank.github.io/ifm-y-verteiler-selektor/
+
+**Offline:** Repo herunterladen (Code → Download ZIP), entpacken, `ifm_Y-Verteiler_Selektor.html` per Doppelklick in Edge/Chrome öffnen.
 
 ## Funktionen
 - Pro Anschluss C (Haupt) / A / B: Typ, Codierung, verdrahtete Pins, Stecker/Buchse – jeweils auch „egal“

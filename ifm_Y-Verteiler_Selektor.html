@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ifm Y-Verteiler Selektor</title>
+<!-- Daten: daten.js vom Python-Tool, pinbelegung.js aus dieser App (gleicher Ordner) -->
+<script src="daten.js"></script>
+<script src="pinbelegung.js"></script>
+<style>
+  :root { --or:#f39200; --dk:#1d1d1b; --gr:#f2f2f2; --ok:#2e8b57; --bad:#c0392b; --unk:#8a8a8a; --mid:#d08000; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Segoe UI, Arial, sans-serif; color:var(--dk); background:#f6f6f6; }
+  header { background:var(--dk); color:#fff; padding:12px 24px; display:flex; align-items:center; gap:16px; }
+  header .logo { background:var(--or); color:#fff; font-weight:700; padding:4px 10px; border-radius:3px; }
+  header h1 { font-size:18px; margin:0; font-weight:600; }
+  header .stand { margin-left:auto; font-size:12px; color:#bbb; }
+  nav { display:flex; gap:4px; padding:0 24px; background:#333; }
+  nav button { background:none; border:none; color:#ccc; padding:10px 16px; cursor:pointer; font-size:14px; }
+  nav button.active { color:#fff; border-bottom:3px solid var(--or); }
+  nav .badge { background:var(--or); color:#fff; border-radius:9px; padding:0 6px; font-size:11px; margin-left:4px; }
+  main { padding:20px 24px; max-width:1560px; margin:auto; }
+  .card { background:#fff; border:1px solid #ddd; border-radius:6px; padding:16px; margin-bottom:16px; }
+  .card h2 { font-size:16px; margin:0 0 12px; border-left:4px solid var(--or); padding-left:8px; }
+  .grid2 { display:grid; grid-template-columns: minmax(360px,440px) 1fr; gap:20px; align-items:start; }
+  @media (max-width:1000px){ .grid2 { grid-template-columns:1fr; } }
+  .ports { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; }
+  .port { background:var(--gr); border-radius:6px; padding:8px; }
+  .port h3 { margin:0 0 4px; font-size:13px; } .port h3 small { font-weight:400; color:#777; }
+  label { display:block; font-size:11px; color:#555; margin-top:4px; }
+  label.chk { font-size:12px; color:var(--dk); margin-top:6px; }
+  select, input[type=text], input[type=number], textarea { width:100%; padding:4px 5px; border:1px solid #bbb; border-radius:4px; font-size:13px; background:#fff; }
+  select.set { border-color:var(--or); background:#fff8ee; }
+  textarea, .mono { font-family:Consolas, monospace; }
+  .btn { background:var(--or); color:#fff; border:none; padding:7px 14px; border-radius:4px; cursor:pointer; font-size:13px; }
+  .btn.sec { background:#666; } .btn.small { padding:3px 8px; font-size:12px; } .btn.ghost { background:#fff; color:var(--dk); border:1px solid #bbb; }
+  .btn:hover { filter:brightness(1.08); }
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:4px 12px; margin-top:10px; }
+  /* Regeln */
+  .rules { display:flex; flex-direction:column; gap:6px; margin:8px 0; }
+  .rule { display:grid; grid-template-columns:52px 58px 1fr 52px 58px 28px; gap:4px; align-items:center; background:var(--gr); padding:5px 6px; border-radius:5px; }
+  .rule select { padding:3px; }
+  .rule .x { background:none; border:none; color:var(--bad); font-size:16px; cursor:pointer; }
+  .rule.free .b { visibility:hidden; }
+  .presets { display:flex; flex-wrap:wrap; gap:6px; }
+  .hint { font-size:11px; color:#777; margin-top:3px; }
+  /* Ergebnisse */
+  .sect { font-size:14px; font-weight:600; margin:14px 0 8px; padding-bottom:4px; border-bottom:1px solid #ddd; }
+  .result { border:1px solid #ddd; border-radius:6px; padding:12px; margin-bottom:10px; background:#fff;
+            display:grid; grid-template-columns:86px minmax(300px,1fr) 300px 230px; gap:14px; }
+  .result.top { border-left:5px solid var(--ok); }
+  @media (max-width:1200px){ .result { grid-template-columns:86px 1fr; } }
+  .score { text-align:center; } .score .pct { font-size:26px; font-weight:700; }
+  .bar { height:6px; background:#eee; border-radius:3px; overflow:hidden; margin:2px 0 4px; } .bar div { height:100%; }
+  .tag { display:inline-block; font-size:11px; padding:2px 6px; border-radius:3px; margin:2px 4px 2px 0; }
+  .t-ok { background:#e3f4ea; color:var(--ok); } .t-bad { background:#fbe5e3; color:var(--bad); } .t-unk { background:#eee; color:var(--unk); }
+  .pl { font-size:12px; margin:3px 0; } .pl b { display:inline-block; width:16px; }
+  .pl .a { padding:0 3px; border-radius:2px; } .pl .a.ok { background:#e3f4ea; color:var(--ok); } .pl .a.bad { background:#fbe5e3; color:var(--bad); font-weight:600; }
+  .vars { margin-top:6px; display:flex; flex-wrap:wrap; gap:4px; }
+  .var { font-size:11px; border:1px solid #ccc; border-radius:10px; padding:1px 8px; color:var(--dk); text-decoration:none; background:#fafafa; }
+  .var:hover { border-color:var(--or); }
+  .st { padding:2px 6px; font-size:11px; border-radius:3px; white-space:nowrap; }
+  .st-ver { background:#e3f4ea; color:var(--ok); } .st-gez { background:#fff4e0; color:#9a5b00; border:1px solid var(--or); }
+  .st-off { background:#eee; color:#555; } .st-stub { background:#fbe5e3; color:var(--bad); } .st-loc { background:#e6f0fb; color:#1f5fa8; }
+  .st-led { background:#eaf6d8; color:#3d6b00; }
+  .st-br { background:#efe6fb; color:#5b2a9a; }
+  .brl { font-size:12px; margin-top:3px; color:#5b2a9a; }
+  table { border-collapse:collapse; width:100%; font-size:12px; }
+  th, td { border-bottom:1px solid #e3e3e3; padding:5px; text-align:left; vertical-align:top; }
+  th { background:var(--gr); position:sticky; top:0; }
+  .muted { color:#777; font-size:12px; }
+  .hidden { display:none !important; }
+  .flex { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  code { background:#f0f0f0; padding:1px 4px; border-radius:3px; }
+  svg.diag { background:#fff; border:1px solid #e3e3e3; border-radius:6px; width:100%; max-width:600px; height:auto; user-select:none; }
+  svg.diag .hit { fill:transparent; cursor:pointer; } svg.diag .hit:hover { fill:rgba(243,146,0,.25); }
+  svg.diag .sel { fill:rgba(243,146,0,.6); }
+  svg.diag .net { cursor:pointer; } svg.diag .net:hover line { stroke:var(--bad); }
+  svg.mini { border:none; pointer-events:none; max-width:300px; }
+  .schema { max-width:100%; max-height:240px; border:1px solid #eee; border-radius:4px; background:#fff; cursor:zoom-in; }
+  .schema-big { max-width:100%; max-height:620px; border:1px solid #ddd; border-radius:6px; background:#fff; }
+  .msg { padding:10px 12px; border-radius:6px; margin-bottom:12px; font-size:13px; }
+  .msg.warn { background:#fff4e0; border:1px solid var(--or); } .msg.err { background:#fbe5e3; border:1px solid var(--bad); }
+  #zoom { position:fixed; inset:0; background:rgba(0,0,0,.6); display:flex; align-items:center; justify-content:center; z-index:9; }
+  #zoom img { max-width:90vw; max-height:90vh; background:#fff; padding:10px; border-radius:6px; }
+  .legend span { margin-right:6px; }
+  .err { color:var(--bad); font-size:12px; }
+</style>
+</head>
+<body>
+<header><span class="logo">ifm</span><h1>Y-Verteiler / Y-Verbindungskabel Selektor</h1><span class="stand" id="stand"></span></header>
+<nav>
+  <button class="active" data-tab="search">Suche</button>
+  <button data-tab="db">Artikel &amp; Pinbelegung <span class="badge hidden" id="locBadge"></span></button>
+  <button data-tab="help">Vorgehen</button>
+</nav>
+
+<main>
+<div id="loadMsg"></div>
+
+<!-- ================= SUCHE ================= -->
+<section id="tab-search">
+  <div class="card">
+    <div class="grid2">
+      <div>
+        <h2>1. Anschlüsse</h2>
+        <p class="muted" style="margin-top:0">C = Hauptanschluss (Richtung Steuerung/Modul), A und B = Abgänge. Alles auf „egal“ lassen, was dir nicht wichtig ist.</p>
+        <div class="ports" id="qPorts"></div>
+        <div class="opts">
+          <label class="chk"><input type="checkbox" id="swapAB" checked> A/B dürfen vertauscht sein</label>
+          <label class="chk" title="Gesuchte verbundene Pins dürfen beim Artikel nicht zusätzlich mit weiteren Pins verbunden sein"><input type="checkbox" id="strict"> Streng: keine Zusatz-Verbindungen</label>
+          <label>Bauform <select id="catFilter"><option value="">egal</option></select></label>
+          <label>LED-Anzeige <select id="ledFilter"><option value="">egal</option><option value="1">mit LED</option><option value="0">ohne LED</option></select></label>
+          <label>Brücken <select id="brFilter"><option value="">egal</option><option value="1">nur mit Brücke im Stecker</option><option value="0">ohne Brücke im Stecker</option><option value="x">nur mit Querverbindung A↔B</option></select></label>
+          <label>Pinbelegung <select id="pinFilter"><option value="">egal</option><option value="known">nur mit Pinbelegung</option><option value="ver">nur verifiziert</option></select></label>
+          <label>Mindest-Übereinstimmung [%] <input type="number" id="minPct" value="0" min="0" max="100" step="10"></label>
+          <label>Artikelnummer enthält <input type="text" id="idFilter" placeholder="z. B. EVC"></label>
+          <label class="chk" style="align-self:end"><input type="checkbox" id="groupVar" checked> Längen-Varianten zusammenfassen</label>
+        </div>
+        <div class="flex" style="margin-top:12px">
+          <button class="btn sec small" id="resetQuery">Alles zurücksetzen</button>
+        </div>
+      </div>
+      <div>
+        <h2>2. Verbindungen (Pin → Pin)</h2>
+        <div class="presets">
+          <span class="muted">Vorlagen:</span>
+          <button class="btn ghost small" data-preset="std">Standard-Y: C4→A4, C2→B4</button>
+          <button class="btn ghost small" data-preset="par">1:1 parallel (Pin 1–4)</button>
+          <button class="btn ghost small" data-preset="dbl">Doppelbelegung: C4→A2+A4, C2→B2+B4</button>
+          <button class="btn ghost small" data-preset="brA">Brücke im Stecker A2–A4</button>
+          <button class="btn ghost small" data-preset="clr">leeren</button>
+        </div>
+        <div class="rules" id="rules"></div>
+        <div class="flex"><button class="btn small" id="addRule">+ Verbindung</button>
+          <span class="muted">Je mehr Verbindungen du angibst, desto genauer wird die Auswahl.</span></div>
+        <label style="margin-top:10px">Schnelleingabe (Enter = übernehmen)</label>
+        <input type="text" id="ruleTxt" class="mono" placeholder="z. B. C4-A4, C2-B4, A2!B4, A5 frei">
+        <div class="hint"><code>C4-A4</code> verbunden · <code>C1-A1-B1</code> alle verbunden · <code>A2!B4</code> nicht verbunden · <code>A5 frei</code> Pin unbelegt · <code>A2-A4</code> Brücke im Stecker</div>
+        <div class="err" id="ruleErr"></div>
+        <details style="margin-top:10px" open><summary class="muted" style="cursor:pointer">Grafisch zeichnen (Pin anklicken → Zielpin anklicken; Rechtsklick = Pin lösen; Klick auf Linie = löschen)</summary>
+          <svg id="qSvg" class="diag" style="margin-top:6px"></svg>
+        </details>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="flex"><h2 style="margin:0">3. Ergebnisse</h2><span class="muted" id="resCount"></span>
+      <span class="muted legend" style="margin-left:auto"><span class="tag t-ok">✓ passt</span><span class="tag t-bad">✗ passt nicht</span><span class="tag t-unk">? unbekannt</span></span></div>
+    <div id="results"></div>
+  </div>
+</section>
+
+<!-- ================= DATENBANK ================= -->
+<section id="tab-db" class="hidden">
+  <div class="card">
+    <h2>Artikel &amp; Pinbelegung</h2>
+    <div class="flex">
+      <button class="btn" id="exportPins">pinbelegung.js speichern</button>
+      <button class="btn sec" id="discardLocal">Lokale Änderungen verwerfen</button>
+      <select id="dbFilter" style="width:auto"><option value="">alle</option><option value="gez">gezeichnet, nicht verifiziert</option><option value="ver">verifiziert</option><option value="off">Pinbelegung fehlt</option><option value="loc">lokal geändert</option><option value="stub">ohne Steckerdaten</option></select>
+      <input type="text" id="dbSearch" placeholder="Artikel suchen" style="width:160px">
+      <span class="muted" id="dbStats"></span>
+    </div>
+    <p class="muted" id="locHint"></p>
+    <div style="max-height:520px;overflow:auto"><div id="dbTable"></div></div>
+  </div>
+
+  <div class="card hidden" id="editor">
+    <div class="flex"><h2 id="edTitle" style="margin:0">Pinbelegung</h2>
+      <button class="btn sec small" id="edPrev">◀ vorheriger</button><button class="btn sec small" id="edNext">nächster nicht verifizierter ▶</button></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px">
+      <div>
+        <p class="muted" style="margin-top:0">ifm-Anschlussbelegung (Original):</p>
+        <div id="edImg"></div>
+      </div>
+      <div>
+        <p class="muted" style="margin-top:0">Pinbelegung in der App (vergleichen / korrigieren):</p>
+        <svg id="edSvg" class="diag"></svg>
+        <label>Verbindungen als Text (eine pro Zeile, z. B. <code>C1-A1-B1</code>; Aderfarben z. B. <code>ABN</code>, Schutzleiter <code>CPE</code>)</label>
+        <textarea id="edNets" rows="5"></textarea>
+        <details style="margin-top:6px"><summary class="muted">Steckerdaten korrigieren</summary>
+          <div class="ports" id="edPorts" style="margin-top:6px"></div></details>
+        <label>Notiz</label><input type="text" id="edNote">
+        <label class="chk"><input type="checkbox" id="edLed"> mit LED-Anzeige</label>
+        <label class="chk"><input type="checkbox" id="edVer"> Pinbelegung mit ifm-Schema verglichen = <b>verifiziert</b></label>
+        <div class="flex" style="margin-top:10px">
+          <button class="btn" id="edSave">Speichern</button>
+          <button class="btn sec" id="edSaveNext">Speichern + nächster</button>
+          <button class="btn sec" id="edCancel">Schließen</button>
+          <span id="edMsg" class="err"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= VORGEHEN ================= -->
+<section id="tab-help" class="hidden">
+  <div class="card">
+    <h2>Suchen</h2>
+    <ol>
+      <li><b>Anschlüsse:</b> pro Anschluss C / A / B Typ, Codierung, Polzahl und Stecker/Buchse wählen – oder „egal“.</li>
+      <li><b>Verbindungen:</b> angeben, welcher Pin wohin gehen soll (<code>C2-B4</code> = C Pin 2 geht auf B Pin 4). Auch „nicht verbunden“ (<code>A2!B4</code>) und „Pin frei“ (<code>A5 frei</code>) sind möglich.
+        Eingabe per Zeile, Schnelleingabe oder grafisch.</li>
+      <li><b>Ergebnis:</b> alle Artikel nach Übereinstimmung sortiert – nicht nur 100 %. Jedes gesetzte Steckermerkmal zählt 1 Punkt, jede Verbindungsangabe 2 Punkte; Prozent = erreichte / mögliche Punkte.
+        Grüne/rote Markierungen zeigen, was passt und was nicht. Längen-Varianten mit identischer Belegung werden zusammengefasst.</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h2>Ordner und Dateien</h2>
+    <table>
+      <tr><th>Datei</th><th>Inhalt</th><th>Wer schreibt</th></tr>
+      <tr><td><code>ifm_Y-Verteiler_Selektor.html</code></td><td>diese App</td><td>–</td></tr>
+      <tr><td><code>daten.js</code></td><td>Artikel, Steckerdaten, Bildpfade (von ifm.com)</td><td>Python-Tool, automatisch</td></tr>
+      <tr><td><code>bilder\</code></td><td>ifm-Anschlussbelegung je Artikel</td><td>Python-Tool, automatisch</td></tr>
+      <tr><td><code>pinbelegung.js</code></td><td>Verbindungen, Status „verifiziert“, Korrekturen der Steckerdaten, LED</td><td>diese App („pinbelegung.js speichern“)</td></tr>
+    </table>
+    <p class="muted">Getrennte Dateien = ein neuer ifm-Lauf überschreibt nie die Pinbelegungen.</p>
+  </div>
+  <div class="card">
+    <h2>Neue Artikel aufnehmen</h2>
+    <ol>
+      <li><code>python ifm_datenblatt_tool.py --kategorien</code> – sucht neue Artikel in den ifm-Kategorien, ergänzt <code>artikel.txt</code> und holt nur die neuen.</li>
+      <li>App neu laden (F5). Neue Artikel erscheinen mit Status <span class="st st-off">Pinbelegung fehlt</span>.</li>
+      <li>Reiter „Artikel &amp; Pinbelegung“ → Filter „Pinbelegung fehlt“ → Schema nachzeichnen → „Speichern + nächster“.</li>
+      <li><b>„pinbelegung.js speichern“</b> und die Datei im App-Ordner ersetzen.</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h2>Status-Bedeutung</h2>
+    <p><span class="st st-ver">verifiziert</span> gegen ifm-Schema geprüft ·
+       <span class="st st-gez">gezeichnet</span> eingetragen, noch nicht geprüft ·
+       <span class="st st-off">Pinbelegung fehlt</span> nur Steckerdaten ·
+       <span class="st st-stub">keine Steckerdaten</span> Seite nicht auswertbar ·
+       <span class="st st-loc">lokal</span> nur in diesem Browser gespeichert</p>
+    <p class="muted">Die Pinbelegungen wurden am 30.11.2026 aus den 51 unterschiedlichen ifm-Schemabildern abgelesen und stehen auf „gezeichnet“.
+      Bitte im Reiter „Artikel &amp; Pinbelegung“ mit dem Originalschema vergleichen und auf „verifiziert“ setzen.
+      <b>Polzahl = verdrahtete Pins:</b> gezählt werden nur Pins, die im Schema angeschlossen sind (z. B. 5-poliger Stecker mit 4 belegten Pins = 4); die Kontaktzahl laut Datenblatt steht in Klammern dahinter.
+      <b>Brücke im Stecker</b> = zwei Pins desselben Anschlusses verbunden (z. B. A2–A4); <b>Querverbindung</b> = A und B direkt verbunden, ohne C (z. B. A5–B2).
+      3-polige M12/M8 haben die Pins 1, 3, 4. Offene Kabelenden haben Aderfarben statt Pinnummern (BN, WH, BU, BK …), Schutzleiter = PE.</p>
+  </div>
+</section>
+</main>
+<div id="zoom" class="hidden" onclick="this.classList.add('hidden')"><img id="zoomImg" alt=""></div>
+
+<script>
+/* ===================== KONSTANTEN ===================== */
+const PORTS = ['C','A','B'];
+const ATTRS = ['type','coding','pins','gender'];
+const TYPES0 = ['M12','M8','7/8"','DEUTSCH','Ventil DIN A','offene Adern'];
+const CODINGS = ['A','B','D','L','T','S'];
+const PINCOUNTS = [1,2,3,4,5,6,7,8,12];
+const GENDERS = ['Stecker','Buchse'];
+const LS_KEY = 'ifmYSelektorLocal_v1';
+const clone = x => JSON.parse(JSON.stringify(x));
+const esc = s => String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const $ = id => document.getElementById(id);
+
+/* ===================== DATEN ZUSAMMENFÜHREN =====================
+   Basis : window.IFM_DATA (daten.js, Python-Tool)
+   Datei : window.IFM_PINS (pinbelegung.js, aus der App exportiert)
+   Lokal : localStorage    (noch nicht exportierte Änderungen)        */
+const BASE = Array.isArray(window.IFM_DATA) ? window.IFM_DATA : [];
+const FILEPINS = (window.IFM_PINS && typeof window.IFM_PINS === 'object') ? window.IFM_PINS : {};
+let LOCAL = {}; try { LOCAL = JSON.parse(localStorage.getItem(LS_KEY)) || {}; } catch(e) {}
+let DB = [];
+function rebuild(){
+  DB = BASE.map(b => {
+    const p = clone(b); p.ports = p.ports || {C:null,A:null,B:null};
+    const f = FILEPINS[p.id], l = LOCAL[p.id];
+    for (const src of [f, l]) if (src) {
+      if (src.nets) p.nets = src.nets.map(n=>n.map(String));
+      if (src.verified !== undefined) p.verified = src.verified;
+      if (src.note !== undefined) p.userNote = src.note;
+      if (src.led !== undefined) p.led = !!src.led;
+      if (src.quelle) p.quelle = src.quelle;
+      if (src.ports) for (const k of PORTS) if (src.ports[k]) p.ports[k] = {...(p.ports[k]||{}), ...src.ports[k]};
+    }
+    // automatische Hinweise des Python-Tools ausblenden, wenn Steckerdaten inzwischen vollständig sind
+    if (p.note && /Steckerdaten nicht erkannt|unvollständig/.test(p.note) && PORTS.every(k=>p.ports[k])) p.note='';
+    p.nets = p.nets || []; p.local = !!l; p.inFile = !!f; p.led = !!p.led;
+    p.portsRaw = clone(p.ports);   // Steckerdaten wie Datenblatt (für den Editor)
+    analyse(p);
+    p.status =!p.ports.C ? 'stub' : p.verified ? 'ver' : p.nets.length ? 'gez' : 'off';
+    p.len = ((p.desc||'').match(/(\d+(?:,\d+)?)\s*m\b/)||[])[1] || '';
+    return p;
+  });
+  const ids = new Set(BASE.map(b=>b.id));
+  window.ORPHANS = Object.keys({...FILEPINS, ...LOCAL}).filter(id => !ids.has(id));
+}
+/* Polzahl = nur verdrahtete Pins (aus der Pinbelegung); Brücken erkennen
+   - Brücke im Stecker : mehrere Pins desselben Anschlusses miteinander verbunden (z. B. A2–A4)
+   - Querverbindung    : Verbindung zwischen A und B ohne C (z. B. A5–B2)                     */
+function analyse(p){
+  const w = {C:new Set(), A:new Set(), B:new Set()};
+  p.nets.forEach(n=>n.forEach(t=>{ if (w[t[0]]) w[t[0]].add(t.slice(1)); }));
+  p.wired = Object.fromEntries(PORTS.map(k=>[k, [...w[k]].sort(pinSort)]));
+  if (p.nets.length) for (const k of PORTS){
+    const n = w[k].size;
+    if (p.ports[k]) { p.ports[k].pinsDb = p.ports[k].pins; p.ports[k].pins = n; }
+    else if (n) p.ports[k] = {pins:n};
+  }
+  p.bridges = []; p.cross = [];
+  for (const n of p.nets){
+    for (const k of PORTS){ const s=n.filter(t=>t[0]===k); if (s.length>1) p.bridges.push(`${k}: `+sortTok(s).map(t=>t.slice(1)).join('–')); }
+    if (!n.some(t=>t[0]==='C') && new Set(n.map(t=>t[0])).size>1) p.cross.push(sortTok(n).join('–'));
+  }
+}
+function saveLocal(){ try { localStorage.setItem(LS_KEY, JSON.stringify(LOCAL)); } catch(e) {} }
+const ST = {ver:['st-ver','verifiziert'], gez:['st-gez','gezeichnet'], off:['st-off','Pinbelegung fehlt'], stub:['st-stub','keine Steckerdaten']};
+const stBadge = p => `<span class="st ${ST[p.status][0]}">${ST[p.status][1]}</span>${p.local?' <span class="st st-loc">lokal</span>':''}${p.led?' <span class="st st-led">LED</span>':''}${p.bridges&&p.bridges.length?` <span class="st st-br" title="Brücke im Stecker: ${esc(p.bridges.join(' · '))}">Brücke im Stecker</span>`:''}`;
+
+/* ===================== PINS & NETZE =====================
+   Token = Anschluss + Pin, z. B. "C2", "A5", "CPE", "ABN" (Aderfarbe)            */
+const isNum = s => /^\d+$/.test(s);
+const pinSort = (a,b) => isNum(a)&&isNum(b) ? a-b : isNum(a) ? -1 : isNum(b) ? 1 : a.localeCompare(b);
+function stdPins(n){ n=+n||0; if(!n) return []; if(n===3) return ['1','3','4']; return Array.from({length:n},(_,i)=>String(i+1)); }
+/* Pins eines Anschlusses = Standardliste (Polzahl) ∪ in Netzen/Regeln benutzte Pins */
+function portPins(k, port, nets, extra=[], dflt=5){
+  const fixed = port && port.pinIds ? port.pinIds.map(String) : null;
+  const s = new Set(fixed || stdPins(port && port.pins ? port.pins : dflt));
+  for (const n of nets) for (const t of n) if (t[0]===k) s.add(t.slice(1));
+  for (const t of extra) if (t[0]===k) s.add(t.slice(1));
+  const all = [...s];
+  return fixed ? [...fixed, ...all.filter(x=>!fixed.includes(x)).sort(pinSort)] : all.sort(pinSort);
+}
+function netOf(nets,t){ return nets.findIndex(n=>n.includes(t)); }
+function connect(nets,a,b){
+  const ia=netOf(nets,a), ib=netOf(nets,b);
+  if (ia>=0 && ia===ib) return;
+  if (ia<0 && ib<0) nets.push([a,b]);
+  else if (ia>=0 && ib<0) nets[ia].push(b);
+  else if (ib>=0 && ia<0) nets[ib].push(a);
+  else { nets[ia].push(...nets[ib]); nets.splice(ib,1); }
+}
+function removePin(nets,t){ const i=netOf(nets,t); if(i<0) return; nets[i]=nets[i].filter(x=>x!==t); if(nets[i].length<2) nets.splice(i,1); }
+function sortTok(n){ const o={C:0,A:1,B:2}; return [...n].sort((a,b)=>o[a[0]]-o[b[0]]||pinSort(a.slice(1),b.slice(1))); }
+const netsTxt = nets => nets.map(n=>sortTok(n).join('-')).join('\n');
+const TOK_RE = /^([CAB])(\d{1,2}|PE|[A-Z]{2})$/;
+function normTok(t){ t=t.trim().toUpperCase(); if(!TOK_RE.test(t)) throw `„${t}“ ist kein gültiger Pin (Format z. B. C2, A5, CPE, ABN)`; return t; }
+
+/* ===================== DIAGRAMM ===================== */
+function drawDiagram(svg, ports, nets, opts={}){
+  const W = opts.compact ? 340 : 520, pitch=22, xL0=36, xC=80, xR=W-100, xR0=W-50;
+  // wiredOnly: Artikel mit Pinbelegung zeigen nur die verdrahteten Pins
+  const pp = k => opts.wiredOnly ? portPins(k, null, nets, [], 0) : portPins(k, ports[k], nets, opts.extra||[], opts.dflt||5);
+  const gend = k => (ports[k] && ports[k].type==='offene Adern') ? '' : (ports[k] && ports[k].gender!==undefined && ports[k].gender!=='') ? ports[k].gender : (opts.query ? '' : (k==='C'?'Stecker':'Buchse'));
+  const pos = {}; let y=40;
+  const block = k => { const top=y; const list=pp(k); if(!list.length) y+=pitch; list.forEach(n=>{ pos[k+n]={x:k==='C'?xC:xR, y, side:k==='C'?'L':'R'}; y+=pitch; }); const bot=Math.max(top,y-pitch); y+=34; return {top,bot}; };
+  const bA=block('A'), bC=block('C'), bB=block('B'); const H=y+6;
+  const ln=(x1,y1,x2,y2,w=2,c='#1d1d1b')=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}" stroke-linecap="square"/>`;
+  let s='';
+  const lab=(k,x,b)=>`<circle cx="${x}" cy="${(b.top+b.bot)/2}" r="11" fill="#fff" stroke="#1d1d1b" stroke-width="1.5"/><text x="${x}" y="${(b.top+b.bot)/2+5}" text-anchor="middle" font-size="14" font-weight="600">${k}</text>`;
+  s+=lab('C',14,bC)+lab('A',W-14,bA)+lab('B',W-14,bB);
+  const info=(k,x,b,anc)=>{ const p=ports[k]||{}; const t=[p.type, p.coding?p.coding+'-cod.':'', p.pins?p.pins+(opts.wiredOnly?' Pins':'-pol.'):'', gend(k)].filter(Boolean).join(' ');
+    return `<text x="${x}" y="${b.top-18}" text-anchor="${anc}" font-size="10" fill="#777">${esc(t|| (opts.query?'egal':'unbekannt'))}</text>`; };
+  s+=info('C',xL0,bC,'start')+info('A',xR0,bA,'end')+info('B',xR0,bB,'end');
+  const MC={ok:'#2e8b57',bad:'#c0392b'};
+  for (const [t,p] of Object.entries(pos)){
+    const k=t[0], n=t.slice(1), g=gend(k), mk=opts.mark&&opts.mark[t];
+    const sym = (xa,xb,dir) => g==='Stecker' ? ln(xa,p.y,xb,p.y,5) : g==='Buchse'
+      ? `<path d="M ${dir<0?xa+6:xb-6} ${p.y-6} A 6 6 0 0 ${dir<0?0:0} ${dir<0?xa+6:xb-6} ${p.y+6}" fill="none" stroke="#1d1d1b" stroke-width="2"/>` : ln(xa,p.y,xb,p.y,2,'#999');
+    if (p.side==='L'){
+      s+=ln(xL0+14,p.y,xC,p.y)+sym(xL0,xL0+14,-1);
+      s+=`<text x="${xL0+22}" y="${p.y-4}" font-size="11" ${mk?`fill="${MC[mk]}" font-weight="700"`:''}>${esc(n)}</text>`;
+      if (mk) s+=`<circle cx="${xL0-6}" cy="${p.y}" r="4" fill="${MC[mk]}"/>`;
+    } else {
+      s+=ln(xR,p.y,xR0-14,p.y)+sym(xR0-14,xR0,1);
+      s+=`<text x="${xR0-24}" y="${p.y-4}" font-size="11" text-anchor="end" ${mk?`fill="${MC[mk]}" font-weight="700"`:''}>${esc(n)}</text>`;
+      if (mk) s+=`<circle cx="${xR0+6}" cy="${p.y}" r="4" fill="${MC[mk]}"/>`;
+    }
+  }
+  const valid = nets.map((n,i)=>({n:n.filter(t=>pos[t]),i})).filter(o=>o.n.length>=2);
+  const order = valid.map(o=>({...o,my:Math.min(...o.n.map(t=>pos[t].y))})).sort((a,b)=>a.my-b.my);
+  const x0=xC+30, x1=xR-30, step = order.length>1 ? Math.min(26,(x1-x0)/(order.length-1)) : 0;
+  order.forEach((o,k)=>{
+    const cx = x1 - k*step, ys=o.n.map(t=>pos[t].y), mn=Math.min(...ys), mx=Math.max(...ys);
+    let g=`<g class="net" data-net="${o.i}"><title>Klick: ${sortTok(o.n).join('-')} löschen</title>`+ln(cx,mn,cx,mx)+`<line x1="${cx}" y1="${mn}" x2="${cx}" y2="${mx}" stroke="transparent" stroke-width="10"/>`;
+    o.n.forEach(t=>{ const p=pos[t];
+      g+=ln(p.x,p.y,cx,p.y)+`<line x1="${p.x}" y1="${p.y}" x2="${cx}" y2="${p.y}" stroke="transparent" stroke-width="10"/>`;
+      if (1+(p.y>mn?1:0)+(p.y<mx?1:0)>=3) g+=`<circle cx="${cx}" cy="${p.y}" r="3.5" fill="#1d1d1b"/>`; });
+    s+=g+'</g>';
+  });
+  if (opts.interactive) for (const [t,p] of Object.entries(pos)){
+    const hx = p.side==='L' ? xL0+10 : xR0-10;
+    s+=`<circle class="hit ${opts.sel===t?'sel':''}" data-pin="${t}" cx="${hx}" cy="${p.y}" r="10"><title>${t[0]} Pin ${t.slice(1)}</title></circle>`;
+  }
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`); svg.innerHTML=s;
+  if (opts.interactive){
+    svg.querySelectorAll('.hit').forEach(c=>{ c.onclick=()=>opts.onPin(c.dataset.pin); c.oncontextmenu=e=>{e.preventDefault();opts.onPinRight(c.dataset.pin);}; });
+    svg.querySelectorAll('.net').forEach(g=> g.onclick=()=>opts.onNet(+g.dataset.net));
+  }
+}
+function diagramString(ports, nets, mark){ const s=document.createElementNS('http://www.w3.org/2000/svg','svg'); drawDiagram(s,ports,nets,{mark, compact:true, wiredOnly:true}); s.setAttribute('class','diag mini'); return s.outerHTML; }
+const schemaImg = (p,cls='schema') => p.img && p.img[0] ? `<img class="${cls}" src="${p.img[0]}" alt="Anschlussbelegung ${p.id}" onclick="zoom(this.src)" onerror="this.outerHTML='<span class=muted>Bild ${p.img[0]} nicht gefunden</span>'">` : '<span class="muted">kein ifm-Schema</span>';
+window.zoom = src => { $('zoomImg').src=src; $('zoom').classList.remove('hidden'); };
+
+/* ===================== SUCHE: ABFRAGE ===================== */
+const DEF_Q = ()=>({ports:{C:{type:'M12',coding:'A',pins:'',gender:'Stecker'},A:{type:'M12',coding:'A',pins:'',gender:'Buchse'},B:{type:'M12',coding:'A',pins:'',gender:'Buchse'}}, rules:[]});
+let Q = DEF_Q(), qSel=null;
+const TYPES = [...new Set([...TYPES0, ...BASE.flatMap(p=>PORTS.map(k=>p.ports&&p.ports[k]&&p.ports[k].type)).filter(Boolean)])];
+const opt = (list, sel, egal=true) => (egal?'<option value="">egal</option>':'') + list.map(v=>`<option ${String(v)===String(sel)?'selected':''} value="${esc(v)}">${esc(v)}</option>`).join('');
+function portForm(ports, egal){
+  return PORTS.map(p=>{ const v=ports[p]||{};
+    const sel = k => `<select data-p="${p}" data-k="${k}" class="${egal&&v[k]?'set':''}">`;
+    return `<div class="port"><h3>${p} <small>${p==='C'?'Haupt':'Abgang'}</small></h3>
+      <label>Typ</label>${sel('type')}${opt(TYPES,v.type,egal)}</select>
+      <label>Codierung</label>${sel('coding')}${opt(CODINGS,v.coding,egal)}</select>
+      <label>${egal?'Pins verdrahtet':'Polzahl (Stecker)'}</label>${sel('pins')}${opt(PINCOUNTS,v.pins,egal)}</select>
+      <label>Stecker/Buchse</label>${sel('gender')}${opt(GENDERS,v.gender,egal)}</select></div>`;}).join('');
+}
+/* Regeln: {a:'C2', op:'con'|'not'|'free', b:'B4'} */
+const ruleTokens = () => Q.rules.flatMap(r=>r.op==='free'?[r.a]:[r.a,r.b]);
+const qPins = k => portPins(k, Q.ports[k], [], ruleTokens(), 5);
+function qNets(){ const nets=[]; Q.rules.filter(r=>r.op==='con').forEach(r=>connect(nets,r.a,r.b)); return nets; }
+function addCon(a,b){ if (a===b) return; if (!Q.rules.some(r=>r.op==='con'&&((r.a===a&&r.b===b)||(r.a===b&&r.b===a)))) Q.rules.push({a,op:'con',b}); }
+const ruleLabel = r => r.op==='free' ? `${r.a} frei` : r.op==='not' ? `${r.a} ≠ ${r.b}` : r.a[0]===r.b[0] ? `${r.a}–${r.b} Brücke` : `${r.a} → ${r.b}`;
+const ruleText = r => r.op==='free' ? `${r.a} frei` : r.op==='not' ? `${r.a}!${r.b}` : `${r.a}-${r.b}`;
+
+function renderPorts(){
+  const el=$('qPorts'); el.innerHTML=portForm(Q.ports,true);
+  el.querySelectorAll('select').forEach(s=> s.onchange=()=>{ Q.ports[s.dataset.p][s.dataset.k]=s.value; s.classList.toggle('set',!!s.value); renderRules(); run(); });
+}
+function renderRules(){
+  const pinOpts = (k,sel) => qPins(k).map(n=>`<option ${n===sel?'selected':''}>${esc(n)}</option>`).join('');
+  const portOpts = sel => PORTS.map(k=>`<option ${k===sel?'selected':''}>${k}</option>`).join('');
+  $('rules').innerHTML = Q.rules.length ? Q.rules.map((r,i)=>`
+    <div class="rule ${r.op==='free'?'free':''}" data-i="${i}">
+      <select data-f="ap" title="Anschluss">${portOpts(r.a[0])}</select>
+      <select data-f="an" title="Pin">${pinOpts(r.a[0],r.a.slice(1))}</select>
+      <select data-f="op"><option value="con" ${r.op==='con'?'selected':''}>→ geht auf</option><option value="not" ${r.op==='not'?'selected':''}>≠ nicht verbunden mit</option><option value="free" ${r.op==='free'?'selected':''}>ist frei (unbelegt)</option></select>
+      <select data-f="bp" class="b" title="Anschluss">${portOpts((r.b||'B')[0])}</select>
+      <select data-f="bn" class="b" title="Pin">${pinOpts((r.b||'B1')[0],(r.b||'B1').slice(1))}</select>
+      <button class="x" title="Verbindung löschen">✕</button>
+    </div>`).join('') : '<div class="muted">Noch keine Verbindungen angegeben – Vorlage wählen, „+ Verbindung“ oder unten eintippen.</div>';
+  $('rules').querySelectorAll('.rule').forEach(row=>{
+    const r=Q.rules[+row.dataset.i];
+    row.querySelector('.x').onclick=()=>{ Q.rules.splice(+row.dataset.i,1); changed(); };
+    row.querySelectorAll('select').forEach(s=> s.onchange=()=>{
+      const f=s.dataset.f, v=s.value;
+      if (f==='ap'){ const l=qPins(v); r.a = v + (l.includes(r.a.slice(1))?r.a.slice(1):l[0]||'1'); }
+      if (f==='an') r.a = r.a[0]+v;
+      if (f==='bp'){ const l=qPins(v); const cur=(r.b||'B1').slice(1); r.b = v + (l.includes(cur)?cur:l[0]||'1'); }
+      if (f==='bn') r.b = (r.b||'B1')[0]+v;
+      if (f==='op'){ r.op=v; if (v==='free') delete r.b; else if(!r.b) r.b='B1'; }
+      changed();
+    });
+  });
+  if (document.activeElement!==$('ruleTxt')) $('ruleTxt').value = Q.rules.map(ruleText).join(', ');
+  drawQ();
+}
+function changed(){ qSel=null; renderRules(); run(); }
+function drawQ(){
+  const nets=qNets();
+  drawDiagram($('qSvg'), Q.ports, nets, {interactive:true, query:true, sel:qSel, extra:ruleTokens(),
+    onPin:t=>{ if(!qSel) qSel=t; else if(qSel===t) qSel=null; else { addCon(qSel,t); qSel=null; renderRules(); run(); return; } drawQ(); },
+    onPinRight:t=>{ Q.rules=Q.rules.filter(r=>r.a!==t&&r.b!==t); changed(); },
+    onNet:i=>{ const n=nets[i]; Q.rules=Q.rules.filter(r=>!(r.op==='con'&&n.includes(r.a))); changed(); }});
+}
+function parseRules(txt){
+  const rules=[];
+  for (let it of txt.split(/[,;\n]+/).map(s=>s.trim()).filter(Boolean)){
+    it = it.toUpperCase().replace(/\s+/g,' ');
+    let m;
+    if ((m = it.match(/^([CAB]\w+)\s*(?:=|:)?\s*(FREI|UNBELEGT|0|NC)$/))) { rules.push({a:normTok(m[1]),op:'free'}); continue; }
+    if (/[!≠]/.test(it)) { const p=it.replace(/\s/g,'').split(/!=|!|≠/); if(p.length!==2) throw `„${it}“: „nicht verbunden“ bitte als A2!B4`; rules.push({a:normTok(p[0]),op:'not',b:normTok(p[1])}); continue; }
+    const toks = it.replace(/\s/g,'').split(/-|–|→|>|\//).filter(Boolean).map(normTok);
+    if (toks.length<2) throw `„${it}“: bitte mindestens zwei Pins, z. B. C2-B4`;
+    for (let i=1;i<toks.length;i++) if(toks[0]!==toks[i]) rules.push({a:toks[0],op:'con',b:toks[i]});
+  }
+  return rules;
+}
+$('ruleTxt').onkeydown = e => { if (e.key==='Enter') applyTxt(); };
+$('ruleTxt').onblur = applyTxt;
+function applyTxt(){ try { Q.rules=parseRules($('ruleTxt').value); $('ruleErr').textContent=''; $('ruleTxt').value=Q.rules.map(ruleText).join(', '); changed(); } catch(e){ $('ruleErr').textContent=e; } }
+$('addRule').onclick = ()=>{ const used=new Set(ruleTokens()); const a=['C1','C2','C3','C4','C5'].find(t=>!used.has(t))||'C1'; Q.rules.push({a,op:'con',b:'A'+a.slice(1)}); changed(); };
+const PRESETS = {
+  std:'C1-A1-B1, C3-A3-B3, C4-A4, C2-B4',
+  par:'C1-A1-B1, C2-A2-B2, C3-A3-B3, C4-A4-B4',
+  dbl:'C1-A1-B1, C3-A3-B3, C4-A2-A4, C2-B2-B4',
+  brA:'A2-A4',
+  clr:''
+};
+document.querySelectorAll('[data-preset]').forEach(b=> b.onclick=()=>{ Q.rules=parseRules(PRESETS[b.dataset.preset]); $('ruleErr').textContent=''; changed(); });
+
+/* ===================== SUCHE: BEWERTUNG ===================== */
+const LBL={type:'Typ',coding:'Cod.',pins:'Pole',gender:''};
+const NET_WEIGHT = 2;
+function evaluate(prod, map){
+  const checks=[], attr={}, mark={};
+  const setMark=(t,s)=>{ if(mark[t]!=='bad') mark[t]=s; };
+  for (const qp of PORTS){
+    const crit=Q.ports[qp], pk=map[qp], pp=prod.ports[pk]; attr[pk]={};
+    for (const k of ATTRS){
+      if (!crit[k]) continue;
+      const txt=`${qp}: ${LBL[k]} ${crit[k]}`.replace(': ',': ').trim();
+      let st;
+      if (!pp || pp[k]===undefined || pp[k]===null || pp[k]==='') st='unk';
+      else st = String(pp[k])===String(crit[k]) ? 'ok' : 'bad';
+      attr[pk][k]=st; checks.push({label:txt, state:st, kind:'port'});
+    }
+  }
+  const pn=prod.nets, known=pn.length>0, m=t=>map[t[0]]+t.slice(1);
+  const same=(a,b)=>{ const ia=netOf(pn,a); return ia>=0 && ia===netOf(pn,b); };
+  for (const r of Q.rules){
+    const a=m(r.a), b=r.b?m(r.b):null; let st;
+    if (!known) st='unk';
+    else if (r.op==='free') st = netOf(pn,a)<0 ? 'ok' : 'bad';
+    else if (r.op==='con') st = same(a,b) ? 'ok' : 'bad';
+    else st = same(a,b) ? 'bad' : 'ok';
+    if (st!=='unk'){ if (r.op==='con'){ setMark(a,st); setMark(b,st); } else if (st==='bad'){ setMark(a,'bad'); if(b) setMark(b,'bad'); } }
+    checks.push({label:ruleLabel(r), state:st, kind:'net'});
+  }
+  if ($('strict').checked && known) for (const n of qNets()){
+    const mapped=n.map(m), extra=new Set();
+    mapped.forEach(t=>{ const i=netOf(pn,t); if(i>=0) pn[i].forEach(x=>{ if(!mapped.includes(x)) extra.add(x); }); });
+    checks.push({label:`${sortTok(n).join('-')} ohne Zusatz`+(extra.size?` (+${[...extra].join(',')})`:''), state:extra.size?'bad':'ok', kind:'net'});
+  }
+  // Gewichtung: Verbindung zählt doppelt so viel wie ein Steckermerkmal
+  const W = c => c.kind==='net' ? NET_WEIGHT : 1;
+  const total=checks.reduce((s,c)=>s+W(c),0), ok=checks.filter(c=>c.state==='ok').reduce((s,c)=>s+W(c),0);
+  const cnt = (kind,st) => checks.filter(c=>c.kind===kind && (!st||c.state===st)).length;
+  return {checks, attr, mark, ok, total, pct: total?Math.floor(ok/total*100):100, unk:checks.filter(c=>c.state==='unk').length,
+          portOk:cnt('port','ok'), portN:cnt('port'), netOk:cnt('net','ok'), netN:cnt('net')};
+}
+function score(prod){
+  const maps=[{C:'C',A:'A',B:'B'}]; if ($('swapAB').checked) maps.push({C:'C',A:'B',B:'A'});
+  let best=null; maps.forEach((mp,i)=>{ const r=evaluate(prod,mp); r.swapped=i===1; if(!best||r.pct>best.pct||(r.pct===best.pct&&r.unk<best.unk)) best=r; }); return best;
+}
+function portLine(k, p, at){
+  if (!p) return `<div class="pl"><b>${k}</b> <i class="muted">unbekannt</i></div>`;
+  const a = (key, txt) => txt ? `<span class="a ${at&&at[key]||''}">${esc(txt)}</span>` : '';
+  const db = p.pinsDb && +p.pinsDb!==+p.pins ? ` <span class="muted" title="Kontakte laut Datenblatt">(Stecker ${esc(p.pinsDb)}-pol.)</span>` : '';
+  return `<div class="pl"><b>${k}</b> ${a('type',p.type||'?')} ${a('coding',p.coding?p.coding+'-cod.':'')} ${a('pins',p.pins!=null&&p.pins!==''?p.pins+' Pins verdr.':'')}${db} ${a('gender',p.gender||'')}</div>`;
+}
+const pctColor = p => p>=100 ? 'var(--ok)' : p>=75 ? 'var(--mid)' : p>=50 ? '#b9770e' : 'var(--unk)';
+const groupKey = (p,r) => JSON.stringify([p.cat, PORTS.map(k=>p.ports[k]&&ATTRS.map(a=>p.ports[k][a])), p.nets.map(sortTok).map(n=>n.join('-')).sort(), p.led, p.status, r.pct, r.swapped, r.checks.map(c=>c.state).join('')]);
+
+let renderLimit = 25;
+function run(){
+  const min=+$('minPct').value||0, cat=$('catFilter').value, pf=$('pinFilter').value, led=$('ledFilter').value, br=$('brFilter').value,idf=$('idFilter').value.trim().toUpperCase();
+  const scored = DB.filter(p=> p.status!=='stub' && (!cat||p.cat===cat) && (!idf||p.id.includes(idf))
+                     && (pf!=='known'||p.nets.length) && (pf!=='ver'||p.verified) && (led===''||p.led===(led==='1'))
+                     && (br===''||(br==='1'&&p.bridges.length)||(br==='0'&&!p.bridges.length)||(br==='x'&&p.cross.length)))
+    .map(p=>({p,r:score(p)})).filter(x=>x.r.pct>=min)
+    .sort((a,b)=>b.r.pct-a.r.pct || a.r.unk-b.r.unk || b.r.ok-a.r.ok || a.p.id.localeCompare(b.p.id));
+  // Längen-Varianten zusammenfassen
+  let groups=[];
+  if ($('groupVar').checked){ const idx={}; for (const x of scored){ const k=groupKey(x.p,x.r); if(idx[k]) idx[k].vars.push(x.p); else { idx[k]={...x, vars:[x.p]}; groups.push(idx[k]); } } }
+  else groups = scored.map(x=>({...x, vars:[x.p]}));
+  const nTop = groups.filter(g=>g.r.pct===100 && g.r.total).length;
+  const g0 = groups[0] && groups[0].r, crit = g0 ? g0.portN + g0.netN : 0;
+  $('resCount').textContent = `${scored.length} Artikel` + (groups.length!==scored.length?` in ${groups.length} Belegungs-Gruppen`:'') + (crit?` · ${g0.portN} Steckermerkmale + ${g0.netN} Verbindungen (zählen doppelt)`:'');
+  const el=$('results');
+  if(!groups.length){ el.innerHTML='<p class="muted">Keine Treffer – Mindest-Übereinstimmung oder Filter lockern.</p>'; return; }
+  const card = ({p,r,vars}) => {
+    const rest = vars.length>1 ? `<div class="vars"><span class="muted">${vars.length} Varianten:</span>${vars.map(v=>`<a class="var" href="https://www.ifm.com/de/de/product/${encodeURIComponent(v.id)}" target="_blank" title="${esc(v.desc)}">${v.id}${v.len?' · '+v.len+' m':''}</a>`).join('')}</div>` : '';
+    return `<div class="result ${r.pct===100&&r.total?'top':''}">
+     <div class="score"><div class="pct" style="color:${pctColor(r.pct)}">${r.total?r.pct+'%':'–'}</div><div class="bar"><div style="width:${r.pct}%;background:${pctColor(r.pct)}"></div></div><div class="muted">${r.portN?`Stecker ${r.portOk}/${r.portN}<br>`:''}${r.netN?`Pins ${r.netOk}/${r.netN}`:''}${r.unk?`<br>${r.unk} ?`:''}</div></div>
+     <div>
+       <div class="flex"><b style="font-size:16px">${p.id}</b><span class="muted">${esc(p.cat||'')}</span>${stBadge(p)}
+         ${r.swapped?'<span class="tag t-unk" title="A und B des Artikels sind gegenüber der Suche vertauscht">A/B vertauscht</span>':''}
+         <a href="https://www.ifm.com/de/de/product/${encodeURIComponent(p.id)}" target="_blank">ifm.com ↗</a>
+         <button class="btn ghost small" onclick="openEditor('${p.id}')">Pinbelegung</button></div>
+       <div class="muted">${esc(p.desc||'')}${p.current?' · max. '+esc(p.current)+' A gesamt':''}</div>
+       <div style="margin:6px 0">${PORTS.map(k=>portLine(k,p.ports[k],r.attr[k])).join('')}</div>
+       <div>${r.checks.filter(c=>c.kind==='net').map(c=>`<span class="tag t-${c.state}">${c.state==='ok'?'✓':c.state==='bad'?'✗':'?'} ${esc(c.label)}</span>`).join('')}</div>
+       ${p.bridges.length?`<div class="brl">⌒ Brücke im Stecker: ${esc(p.bridges.join(' · '))}</div>`:''}
+       ${p.cross.length?`<div class="brl">⇄ Querverbindung ohne C: ${esc(p.cross.join(' · '))}</div>`:''}
+       ${p.note||p.userNote?`<div class="muted" style="margin-top:4px">${esc([p.note,p.userNote].filter(Boolean).join(' · '))}</div>`:''}
+       ${rest}
+     </div>
+     <div>${p.nets.length ? diagramString(p.ports,p.nets,r.mark) : '<span class="muted">Pinbelegung noch nicht eingetragen</span>'}</div>
+     <div>${schemaImg(p)}</div>
+   </div>`; };
+  const shown = groups.slice(0,renderLimit);
+  const top = shown.filter(g=>g.r.pct===100 && g.r.total), part = shown.filter(g=>!(g.r.pct===100 && g.r.total));
+  let h='';
+  if (!crit) h += '<p class="muted">Noch keine Kriterien gesetzt – alle Artikel werden angezeigt.</p>';
+  if (top.length) h += `<div class="sect" style="color:var(--ok)">✓ Volltreffer (${nTop})</div>` + top.map(card).join('');
+  if (part.length) h += `<div class="sect">${crit?'Teilweise passend – nach Übereinstimmung sortiert':'Artikel'}</div>` + part.map(card).join('');
+  if (groups.length>renderLimit) h += `<div class="flex"><button class="btn sec" onclick="renderLimit+=25;run()">weitere ${Math.min(25,groups.length-renderLimit)} anzeigen (${groups.length-renderLimit} übrig)</button></div>`;
+  el.innerHTML = h;
+}
+
+/* ===================== ARTIKEL & PINBELEGUNG ===================== */
+const portStr = p => p ? esc([p.type||'?', p.coding?p.coding+'-cod.':'', p.pins!=null&&p.pins!==''?p.pins+' Pins verdr.':'', p.pinsDb&&+p.pinsDb!==+p.pins?`(Stecker ${p.pinsDb}-pol.)`:'', p.gender||''].filter(Boolean).join(' ')) : '<i class="muted">unbekannt</i>';
+function renderDb(){
+  const f=$('dbFilter').value, q=$('dbSearch').value.trim().toUpperCase();
+  const list = DB.filter(p=>(!q||p.id.includes(q)) && (!f || (f==='loc'?p.local : p.status===f)));
+  const c = k => DB.filter(p=>p.status===k).length;
+  $('dbStats').textContent = `${DB.length} Artikel · ${c('ver')} verifiziert · ${c('gez')} gezeichnet · ${c('off')} offen · ${c('stub')} ohne Steckerdaten`;
+  const nLoc = Object.keys(LOCAL).length;
+  $('locBadge').textContent = nLoc; $('locBadge').classList.toggle('hidden', !nLoc);
+  $('locHint').innerHTML = nLoc ? `<b>${nLoc} Artikel nur lokal geändert.</b> Mit „pinbelegung.js speichern“ sichern und die Datei im App-Ordner ersetzen.` : 'Alle Pinbelegungen sind in pinbelegung.js gesichert.';
+  if (window.ORPHANS.length) $('locHint').innerHTML += `<br><span style="color:var(--bad)">Pinbelegung vorhanden, aber Artikel nicht in daten.js: ${window.ORPHANS.join(', ')}</span>`;
+  $('dbTable').innerHTML = `<table><tr><th>Artikel</th><th>Bauform</th><th>C</th><th>A</th><th>B</th><th>Verbindungen</th><th>Status</th><th></th></tr>
+   ${list.map(p=>`<tr><td><b>${p.id}</b><div class="muted">${esc(p.desc||'')}</div></td><td>${esc(p.cat||'')}</td><td>${portStr(p.ports.C)}</td><td>${portStr(p.ports.A)}</td><td>${portStr(p.ports.B)}</td>
+     <td>${p.nets.map(n=>`<code>${sortTok(n).join('-')}</code>`).join(' ')||'–'}</td><td>${stBadge(p)}</td>
+     <td><button class="btn small" onclick="openEditor('${p.id}')">Bearbeiten</button></td></tr>`).join('')}</table>`;
+}
+let ED=null, edSel=null;
+window.openEditor = function(id){
+  const p = DB.find(x=>x.id===id); if(!p) return;
+  document.querySelectorAll('nav button')[1].click();
+  ED = {id:p.id, ports:clone(p.portsRaw),nets:clone(p.nets), verified:!!p.verified, note:p.userNote||'', led:!!p.led};
+  PORTS.forEach(k=>{ if(!ED.ports[k]) ED.ports[k]={type:'M12',coding:'A',pins:5,gender:k==='C'?'Stecker':'Buchse'}; });
+  edSel=null; $('edMsg').textContent='';
+  $('edTitle').innerHTML = `Pinbelegung ${p.id} <span class="muted">${esc(p.desc||'')}</span> ${stBadge(p)}${p.quelle?` <span class="muted">· ${esc(p.quelle)}</span>`:''}`;
+  $('edImg').innerHTML = schemaImg(p,'schema-big') + (p.img||[]).slice(1).map(s=>`<img src="${s}" style="height:70px;margin:6px 6px 0 0" onerror="this.remove()" alt="">`).join('');
+  const pe=$('edPorts'); pe.innerHTML=portForm(ED.ports,false);
+  pe.querySelectorAll('select').forEach(s=> s.onchange=()=>{ ED.ports[s.dataset.p][s.dataset.k]= s.dataset.k==='pins'?+s.value:s.value; drawEd(); });
+  $('edNote').value=ED.note; $('edVer').checked=ED.verified; $('edLed').checked=ED.led;
+  drawEd(); $('editor').classList.remove('hidden');
+  $('editor').scrollIntoView({behavior:'smooth'});
+};
+function drawEd(){
+  $('edNets').value = netsTxt(ED.nets);
+  drawDiagram($('edSvg'), ED.ports, ED.nets, {interactive:true, sel:edSel,
+    onPin:t=>{ if(!edSel) edSel=t; else if(edSel===t) edSel=null; else { connect(ED.nets,edSel,t); edSel=null; } drawEd(); },
+    onPinRight:t=>{ removePin(ED.nets,t); edSel=null; drawEd(); },
+    onNet:i=>{ ED.nets.splice(i,1); drawEd(); }});
+}
+function parseNetsText(txt){
+  const nets=[];
+  for (const l of txt.split(/\n|;/).map(s=>s.trim().replace(/\s+/g,'')).filter(Boolean)){
+    const toks=l.split('-').map(normTok);
+    if (toks.length<2) throw `„${l}“: mindestens zwei Pins`;
+    for (let i=1;i<toks.length;i++) connect(nets,toks[0],toks[i]);
+  }
+  return nets;
+}
+$('edNets').onchange = ()=>{ try { ED.nets=parseNetsText($('edNets').value); $('edMsg').textContent=''; drawEd(); } catch(e){ $('edMsg').textContent=e; } };
+function saveEd(){
+  try { ED.nets=parseNetsText($('edNets').value); } catch(e){ $('edMsg').textContent=e; return false; }
+  const base = BASE.find(b=>b.id===ED.id), prev = FILEPINS[ED.id] || {};
+  const entry = {nets:ED.nets.map(sortTok), verified:$('edVer').checked, note:$('edNote').value.trim()};
+  if ($('edLed').checked) entry.led = true;
+  if (prev.quelle && !entry.verified) entry.quelle = prev.quelle;
+  const portDiff = {}; PORTS.forEach(k=>{ if (JSON.stringify(ED.ports[k])!==JSON.stringify(base.ports&&base.ports[k])) portDiff[k]=ED.ports[k]; });
+  if (Object.keys(portDiff).length) entry.ports = portDiff;
+  entry.geaendert = new Date().toISOString().slice(0,10);
+  LOCAL[ED.id] = entry; saveLocal(); rebuild(); renderDb(); run();
+  return true;
+}
+function nextTodo(dir=1){
+  const i = DB.findIndex(p=>p.id===ED.id);
+  if (dir<0){ if (i>0) openEditor(DB[i-1].id); return; }
+  const list = DB.filter(p=>p.status!=='ver');
+  const nx = list.find(p=>DB.indexOf(p)>i) || list[0];
+  if (nx) openEditor(nx.id); else { $('edMsg').textContent='Alle Artikel verifiziert 🎉'; }
+}
+$('edSave').onclick = ()=>{ if(saveEd()) openEditor(ED.id); };
+$('edSaveNext').onclick = ()=>{ if(saveEd()) nextTodo(1); };
+$('edNext').onclick = ()=>nextTodo(1); $('edPrev').onclick = ()=>nextTodo(-1);
+$('edCancel').onclick = ()=>$('editor').classList.add('hidden');
+
+$('exportPins').onclick = ()=>{
+  const all = {...FILEPINS}; for (const [id,e] of Object.entries(LOCAL)) all[id]=e;
+  const sorted = Object.fromEntries(Object.keys(all).sort().map(k=>[k,all[k]]));
+  const body = Object.entries(sorted).map(([k,v])=>` ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n');
+  const txt = `// Pinbelegungen für den ifm Y-Verteiler-Selektor – gespeichert ${new Date().toLocaleString('de-DE')}\n// Diese Datei im App-Ordner ersetzen. Wird vom Python-Tool NICHT überschrieben.\nwindow.IFM_PINS = {\n${body}\n};\n`;
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([txt],{type:'text/javascript'})); a.download='pinbelegung.js'; a.click();
+  setTimeout(()=>{ if (Object.keys(LOCAL).length && confirm('pinbelegung.js wurde heruntergeladen.\n\nHast du die Datei im App-Ordner ersetzt? Dann lokale Kopie jetzt leeren (empfohlen).\n\nAbbrechen = lokale Kopie behalten.')) { LOCAL={}; saveLocal(); location.reload(); } }, 600);
+};
+$('discardLocal').onclick = ()=>{ if (confirm(`${Object.keys(LOCAL).length} lokale Änderungen verwerfen?`)) { LOCAL={}; saveLocal(); rebuild(); renderDb(); run(); } };
+
+/* ===================== START ===================== */
+document.querySelectorAll('nav button').forEach(b=> b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active')); b.classList.add('active');
+  ['search','db','help'].forEach(t=>$('tab-'+t).classList.toggle('hidden',t!==b.dataset.tab));
+  if (b.dataset.tab==='db') renderDb();
+});
+['swapAB','strict','catFilter','minPct','pinFilter','ledFilter','brFilter','groupVar'].forEach(id=>$(id).onchange=()=>{renderLimit=25;run();});
+$('idFilter').oninput = ()=>{renderLimit=25;run();};
+$('dbFilter').onchange = renderDb; $('dbSearch').oninput = renderDb;
+$('resetQuery').onclick=()=>{ Q=DEF_Q(); qSel=null; $('ruleErr').textContent=''; renderPorts(); renderRules(); run(); };
+
+rebuild();
+if (!BASE.length) $('loadMsg').innerHTML = `<div class="msg err"><b>daten.js nicht gefunden oder leer.</b> Die App muss im selben Ordner liegen wie daten.js (erzeugt mit <code>python ifm_datenblatt_tool.py</code>).</div>`;
+else if (!window.IFM_PINS) $('loadMsg').innerHTML = `<div class="msg warn">Keine <code>pinbelegung.js</code> im Ordner – die Suche nach Verbindungen liefert „?“, bis Pinbelegungen eingetragen und gespeichert sind.</div>`;
+$('stand').textContent = window.IFM_STAND ? `ifm-Daten vom ${window.IFM_STAND} · ${BASE.length} Artikel` : '';
+[...new Set(BASE.map(p=>p.cat).filter(Boolean))].sort().forEach(c=> $('catFilter').insertAdjacentHTML('beforeend',`<option>${esc(c)}</option>`));
+renderPorts(); renderRules(); run();
+</script>
+</body>
+</html>

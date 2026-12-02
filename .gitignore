@@ -1,0 +1,14 @@
+# Browserprofil des Python-Tools (Cookies, Sitzungen) – niemals einchecken
+browserprofil/
+
+# Arbeitsdateien / Fehlersuche des Python-Tools
+text/
+lauf_log.txt
+
+# Weitergabe-Pakete und Backups
+*.zip
+alt/
+
+# lokale Editor-/Claude-Einstellungen
+.claude/
+__pycache__/

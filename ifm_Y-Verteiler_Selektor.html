@@ -75,6 +75,8 @@
   svg.diag { background:#fff; border:1px solid #e3e3e3; border-radius:6px; width:100%; max-width:600px; height:auto; user-select:none; }
   svg.diag .hit { fill:transparent; cursor:pointer; } svg.diag .hit:hover { fill:rgba(243,146,0,.25); }
   svg.diag .sel { fill:rgba(243,146,0,.6); }
+  svg.diag .tgt { fill:rgba(46,139,87,.45); }
+  svg.diag:not(.mini) { touch-action:none; }
   svg.diag .net { cursor:pointer; } svg.diag .net:hover line { stroke:var(--bad); }
   svg.mini { border:none; pointer-events:none; max-width:300px; }
   .schema { max-width:100%; max-height:240px; border:1px solid #eee; border-radius:4px; background:#fff; cursor:zoom-in; }
@@ -138,7 +140,7 @@
         <input type="text" id="ruleTxt" class="mono" placeholder="z. B. C4-A4, C2-B4, A2!B4, A5 frei">
         <div class="hint"><code>C4-A4</code> verbunden · <code>C1-A1-B1</code> alle verbunden · <code>A2!B4</code> nicht verbunden · <code>A5 frei</code> Pin unbelegt · <code>A2-A4</code> Brücke im Stecker</div>
         <div class="err" id="ruleErr"></div>
-        <details style="margin-top:10px" open><summary class="muted" style="cursor:pointer">Grafisch zeichnen (Pin anklicken → Zielpin anklicken; Rechtsklick = Pin lösen; Klick auf Linie = löschen)</summary>
+        <details style="margin-top:10px" open><summary class="muted" style="cursor:pointer">Grafisch zeichnen (Pin mit der Maus auf Zielpin ziehen oder Pin → Zielpin anklicken; Rechtsklick = Pin lösen; Klick auf Linie = löschen)</summary>
           <svg id="qSvg" class="diag" style="margin-top:6px"></svg>
         </details>
       </div>
@@ -175,7 +177,7 @@
         <div id="edImg"></div>
       </div>
       <div>
-        <p class="muted" style="margin-top:0">Pinbelegung in der App (vergleichen / korrigieren):</p>
+        <p class="muted" style="margin-top:0">Pinbelegung in der App (vergleichen / korrigieren – Pin mit der Maus auf Zielpin ziehen):</p>
         <svg id="edSvg" class="diag"></svg>
         <label>Verbindungen als Text (eine pro Zeile, z. B. <code>C1-A1-B1</code>; Aderfarben z. B. <code>ABN</code>, Schutzleiter <code>CPE</code>)</label>
         <textarea id="edNets" rows="5"></textarea>
@@ -388,9 +390,48 @@ function drawDiagram(svg, ports, nets, opts={}){
   }
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`); svg.innerHTML=s;
   if (opts.interactive){
-    svg.querySelectorAll('.hit').forEach(c=>{ c.onclick=()=>opts.onPin(c.dataset.pin); c.oncontextmenu=e=>{e.preventDefault();opts.onPinRight(c.dataset.pin);}; });
+    svg.querySelectorAll('.hit').forEach(c=>{ c.oncontextmenu=e=>{e.preventDefault();opts.onPinRight(c.dataset.pin);}; });
     svg.querySelectorAll('.net').forEach(g=> g.onclick=()=>opts.onNet(+g.dataset.net));
+    enableDrag(svg, pos, xL0, xR0, opts);
   }
+}
+/* Pins mit der Maus verbinden: Pin anfassen, auf Zielpin ziehen, loslassen.
+   Ohne Bewegung = normaler Klick (Pin wählen → Zielpin anklicken).            */
+function enableDrag(svg, pos, xL0, xR0, opts){
+  const NS='http://www.w3.org/2000/svg';
+  const hx = p => p.side==='L' ? xL0+10 : xR0-10;
+  const toSvg = e => { const m=svg.getScreenCTM(); if(!m) return {x:0,y:0}; const p=svg.createSVGPoint(); p.x=e.clientX; p.y=e.clientY; return p.matrixTransform(m.inverse()); };
+  const nearest = (pt, except) => { let best=null, bd=18;
+    for (const [t,p] of Object.entries(pos)){ if (t===except) continue; const d=Math.hypot(pt.x-hx(p), pt.y-p.y); if (d<bd){ bd=d; best=t; } }
+    return best; };
+  let drag=null;
+  const mark = t => svg.querySelectorAll('.hit').forEach(c=>c.classList.toggle('tgt', c.dataset.pin===t));
+  svg.querySelectorAll('.hit').forEach(c=> c.onpointerdown = e=>{
+    if (e.button!==0) return;
+    e.preventDefault();
+    const p=pos[c.dataset.pin];
+    const ln=document.createElementNS(NS,'line');
+    for (const [k,v] of Object.entries({x1:hx(p),y1:p.y,x2:hx(p),y2:p.y,stroke:'#f39200','stroke-width':3,'stroke-dasharray':'6 4','pointer-events':'none'})) ln.setAttribute(k,v);
+    svg.appendChild(ln);
+    drag={from:c.dataset.pin, ln, x0:e.clientX, y0:e.clientY, moved:false, to:null};
+    try { svg.setPointerCapture(e.pointerId); } catch(_) {}
+  });
+  svg.onpointermove = e=>{
+    if (!drag) return;
+    if (Math.hypot(e.clientX-drag.x0, e.clientY-drag.y0) > 4) drag.moved=true;
+    const pt=toSvg(e); drag.to=nearest(pt, drag.from);
+    const tp = drag.to && pos[drag.to];
+    drag.ln.setAttribute('x2', tp?hx(tp):pt.x); drag.ln.setAttribute('y2', tp?tp.y:pt.y);
+    mark(drag.to);
+  };
+  const end = e=>{
+    if (!drag) return;
+    const d=drag; drag=null; d.ln.remove(); mark(null);
+    try { svg.releasePointerCapture(e.pointerId); } catch(_) {}
+    if (!d.moved) opts.onPin(d.from);
+    else if (d.to && e.type==='pointerup') opts.onConnect(d.from, d.to);
+  };
+  svg.onpointerup = end; svg.onpointercancel = end;
 }
 function diagramString(ports, nets, mark){ const s=document.createElementNS('http://www.w3.org/2000/svg','svg'); drawDiagram(s,ports,nets,{mark, compact:true, wiredOnly:true}); s.setAttribute('class','diag mini'); return s.outerHTML; }
 const schemaImg = (p,cls='schema') => p.img && p.img[0] ? `<img class="${cls}" src="${p.img[0]}" alt="Anschlussbelegung ${p.id}" onclick="zoom(this.src)" onerror="this.outerHTML='<span class=muted>Bild ${p.img[0]} nicht gefunden</span>'">` : '<span class="muted">kein ifm-Schema</span>';
@@ -455,6 +496,7 @@ function drawQ(){
   const nets=qNets();
   drawDiagram($('qSvg'), Q.ports, nets, {interactive:true, query:true, sel:qSel, extra:ruleTokens(),
     onPin:t=>{ if(!qSel) qSel=t; else if(qSel===t) qSel=null; else { addCon(qSel,t); qSel=null; renderRules(); run(); return; } drawQ(); },
+    onConnect:(a,b)=>{ addCon(a,b); qSel=null; renderRules(); run(); },
     onPinRight:t=>{ Q.rules=Q.rules.filter(r=>r.a!==t&&r.b!==t); changed(); },
     onNet:i=>{ const n=nets[i]; Q.rules=Q.rules.filter(r=>!(r.op==='con'&&n.includes(r.a))); changed(); }});
 }
@@ -619,6 +661,7 @@ function drawEd(){
   $('edNets').value = netsTxt(ED.nets);
   drawDiagram($('edSvg'), ED.ports, ED.nets, {interactive:true, sel:edSel,
     onPin:t=>{ if(!edSel) edSel=t; else if(edSel===t) edSel=null; else { connect(ED.nets,edSel,t); edSel=null; } drawEd(); },
+    onConnect:(a,b)=>{ connect(ED.nets,a,b); edSel=null; drawEd(); },
     onPinRight:t=>{ removePin(ED.nets,t); edSel=null; drawEd(); },
     onNet:i=>{ ED.nets.splice(i,1); drawEd(); }});
 }
